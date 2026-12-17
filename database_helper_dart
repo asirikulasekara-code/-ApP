@@ -18,9 +18,11 @@ class DatabaseHelper {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, filePath);
 
-    return await openDatabase(path,
-        version: 1,
-        onCreate: _createDB);
+    return await openDatabase(
+      path,
+      version: 1,
+      onCreate: _createDB,
+    );
   }
 
   Future _createDB(Database db, int version) async {
@@ -37,21 +39,22 @@ class DatabaseHelper {
   }
 
   Future<int> insertSutta(Sutta sutta) async {
-    final db = await database;
+    final db = await instance.database;
     return await db.insert(
-        'suttas',
-        sutta.toMap(),
-        conflictAlgorithm: ConflictAlgorithm.replace,
+      'suttas',
+      sutta.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
 
   Future<List<Sutta>> getSuttasByFilter(String nikaya, String book, String vagga) async {
-    final db = await database;
+    final db = await instance.database;
     final maps = await db.query(
       'suttas',
       where: 'nikaya = ? AND book = ? AND vagga = ?',
       whereArgs: [nikaya, book, vagga],
     );
+
     return List.generate(maps.length, (i) {
       return Sutta.fromMap(maps[i]);
     });

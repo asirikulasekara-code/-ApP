@@ -1,0 +1,41 @@
+
+class Sutta {
+  final int id;
+  final String nikaya;
+  final String book;
+  final String vagga;
+  final String title;
+  final String content;
+
+  Sutta({
+    required this.id,
+    required this.nikaya,
+    required this.book,
+    required this.vagga,
+    required this.title,
+    required this.content,
+  });
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'nikaya': nikaya,
+      'book': book,
+      'vagga': vagga,
+      'title': title,
+      'content': content,
+    };
+  }
+
+  factory Sutta.fromMap(Map<String, dynamic map) {
+    return Sutta(
+      id: map['id'],
+      nikaya: map['nikaya'],
+      book: map['book'],
+      vagga: map['vagga'],
+      title: map['title'],
+      content: map['content'],
+    );
+  }
+}
+

@@ -1,19 +1,20 @@
+
 import 'package:flutter/material.dart';
-import 'package:just_audio/just_audio.dart';
-// ඔබගේ audio_service ගොනුව මෙලෙස ආනයනය කරන්න
-import '../services/audio_service.dart';
+import 'package:audioplayers/audioplayers.dart';
+import '../../models/sutta_model.dart';
+import '../../services/audio_service.dart';
 
 class SuttaReaderScreen extends StatefulWidget {
   final String suttaTitle;
   final String suttaContent;
-  final String audioUrl; // ඔබගේ ශ්‍රව්‍ය පථයේ URL එක
+  final String? suttaAudio;
 
   const SuttaReaderScreen({
-    Key? key,
+    super.key,
     required this.suttaTitle,
     required this.suttaContent,
-    required this.audioUrl,
-  }) : super(key: key);
+    this.suttaAudio,
+  });
 
   @override
   State<SuttaReaderScreen> createState() => _SuttaReaderScreenState();
@@ -29,30 +30,34 @@ class _SuttaReaderScreenState extends State<SuttaReaderScreen> {
   void initState() {
     super.initState();
     _audioPlayer = AudioPlayer();
-    _initAudio();
+
+    _audioPlayer.onPlayerStateChanged.listen((state) {
+      setState(() {
+        _isPlaying = state == PlayerState.playing;
+      });
+    });
+
+    _audioPlayer.onDurationChanged.listen((newDuration) {
+      setState(() {
+        _duration = newDuration ?? Duration.zero;
+      });
+    });
+
+    _audioPlayer.onPositionChanged.listen((newPosition) {
+      setState(() {
+        _position = newPosition;
+      });
+    });
+
+    if (widget.suttaAudio != null && widget.suttaAudio!.isNotEmpty) {
+      _initAudio();
+    }
   }
 
-  void _initAudio() async {
+  Future<void> _initAudio() async {
     try {
-      await _audioPlayer.setUrl(widget.audioUrl);
-      
-      _audioPlayer.playerStateStream.listen((state) {
-        setState(() {
-          _isPlaying = state.playing;
-        });
-      });
-
-      _audioPlayer.durationStream.listen((newDuration) {
-        setState(() {
-          _duration = newDuration ?? Duration.zero;
-        });
-      });
-
-      _audioPlayer.positionStream.listen((newPosition) {
-        setState(() {
-          _position = newPosition;
-        });
-      });
+      await _audioPlayer.setSource(UrlSource(widget.suttaAudio!));
+      await _audioPlayer.setReleaseMode(ReleaseMode.stop);
     } catch (e) {
       debugPrint("Error loading audio: $e");
     }
@@ -64,11 +69,11 @@ class _SuttaReaderScreenState extends State<SuttaReaderScreen> {
     super.dispose();
   }
 
-  void _togglePlayPause() async {
+  Future<void> _togglePlayPause() async {
     if (_isPlaying) {
       await _audioPlayer.pause();
     } else {
-      await _audioPlayer.play();
+      await _audioPlayer.play(UrlSource(widget.suttaAudio!));
     }
   }
 
@@ -83,55 +88,70 @@ class _SuttaReaderScreenState extends State<SuttaReaderScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.black,
       appBar: AppBar(
-        title: Text(widget.suttaTitle),
+        backgroundColor: Colors.black,
+        title: Text(
+          widget.suttaTitle,
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+        iconTheme: const IconThemeData(color: Colors.white),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
         child: Text(
           widget.suttaContent,
-          style: const TextStyle(fontSize: 16.0, height: 1.5),
+          style: const TextStyle(color: Colors.white, fontSize: 18, height: 1.6),
         ),
       ),
-      bottomNavigationBar: BottomAppBar(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  IconButton(
-                    icon: Icon(_isPlaying ? Icons.pause : Icons.play_arrow),
-                    iconSize: 48,
-                    onPressed: _togglePlayPause,
-                  ),
-                ],
-              ),
-              Slider(
-                min: 0,
-                max: _duration.inSeconds.toDouble(),
-                value: _position.inSeconds.clamp(0, _duration.inSeconds).toDouble(),
-                onChanged: (value) async {
-                  final position = Duration(seconds: value.toInt());
-                  await _audioPlayer.seek(position);
-                },
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      bottomNavigationBar: widget.suttaAudio != null && widget.suttaAudio!.isNotEmpty
+          ? BottomAppBar(
+              color: Colors.black54,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(_formatDuration(_position)),
-                    Text(_formatDuration(_duration)),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        IconButton(
+                          icon: Icon(
+                            _isPlaying ? Icons.pause_circle_filled : Icons.play_circle_fill,
+                            color: Colors.white,
+                            size: 48,
+                          ),
+                          onPressed: _togglePlayPause,
+                        ),
+                      ],
+                    ),
+                    Slider(
+                      min: 0,
+                      max: _duration.inSeconds.toDouble().clamp(1, double.infinity),
+                      value: _position.inSeconds.toDouble().clamp(0, _duration.inSeconds.toDouble()),
+                      activeColor: Colors.white,
+                      inactiveColor: Colors.white38,
+                      onChanged: (value) async {
+                        final position = Duration(seconds: value.toInt());
+                        await _audioPlayer.seek(position);
+                      },
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(_formatDuration(_position), style: const TextStyle(color: Colors.white70)),
+                          Text(_formatDuration(_duration), style: const TextStyle(color: Colors.white70)),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
+            )
+          : null,
     );
   }
 }
+
